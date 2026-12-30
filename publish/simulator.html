@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Minimalistic, low-latency interactive simulator for synthetic demand forecasting and three-or-more-firm Cournot competition.">
+<title>Forecasting Demand &amp; Firm Competition — Simulator</title>
+<link rel="stylesheet" href="sim/styles.css">
+</head>
+<body>
+<header class="sim-header">
+  <div class="sim-header-inner">
+    <div class="brand-group">
+      <a class="brand" href="index.html" title="Back to Project Overview">
+        <span class="mark" aria-hidden="true">∿</span>
+        <span>Forecasting Demand &amp; Firm Competition</span>
+      </a>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Simulation views">
+        <button class="mode-tab active" role="tab" aria-selected="true" data-view="baseline">Simulation</button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-view="arena">Play Firm 1</button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-view="sweeper">Scenarios</button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-view="equations">Verify</button>
+      </nav>
+    </div>
+
+    <div class="header-actions">
+      <button class="theme-toggle" id="btn-theme" type="button" title="Toggle Light / Blue Crossing Dark Mode" aria-pressed="false">◐ Dark</button>
+      <button class="btn sm ghost" id="btn-export-csv" type="button">Export CSV</button>
+      <button class="btn sm ghost" id="btn-export-json" type="button">JSON</button>
+      <button class="btn sm ghost" id="btn-share-url" type="button">Share</button>
+      <a class="btn sm" href="index.html">Overview</a>
+    </div>
+  </div>
+</header>
+
+<main class="sim-main">
+  <!-- ====================================================================== -->
+  <!-- VIEW 01: SIMULATION (STITCH OPTION A — RAIL WORKSPACE)                 -->
+  <!-- ====================================================================== -->
+  <section class="view-pane active" id="view-baseline">
+    <div class="preset-row">
+      <div class="preset-bar">
+        <span class="micro preset-label">Presets:</span>
+        <button class="btn sm active-chip" type="button" data-b-preset="project_baseline">Main Test (Seed 7)</button>
+        <button class="btn sm" type="button" data-b-preset="fixed_convergence">Fixed Demand (A=85)</button>
+        <button class="btn sm" type="button" data-b-preset="high_trend">High Trend</button>
+        <button class="btn sm" type="button" data-b-preset="high_seasonality">High Seasonality</button>
+        <button class="btn sm" type="button" data-b-preset="high_volatility">High Volatility</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <span class="badge info" id="b-seed-badge">NUMPY SEED 7</span>
+        <span class="badge good" id="b-stability-badge">STABLE</span>
+      </div>
+    </div>
+
+    <div class="workspace-grid">
+      <!-- Slim 280px Parameter Rail -->
+      <aside class="sidebar" aria-label="Simulation parameters">
+        <div class="ctrl-section">
+          <div class="ctrl-title micro"><span>Market</span><span id="b-mode-pill">MOVING</span></div>
+          <div class="ctrl">
+            <label class="toggle-row">
+              <span>Fixed Demand Mode</span>
+              <input type="checkbox" id="b-fixed-mode">
+            </label>
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><label for="b-nfirms">Firms, N</label><output id="b-nfirms-val">3</output></div>
+            <input type="range" id="b-nfirms" min="3" max="8" step="1" value="3">
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><label for="b-alpha">Adjustment rate, α</label><output id="b-alpha-val">0.55</output></div>
+            <input type="range" id="b-alpha" min="0.05" max="1.00" step="0.01" value="0.55">
+            <p class="ctrl-hint" id="b-alpha-crit">Stable if α &lt; 4/(N+1) = 1.00</p>
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><label for="b-slope">Demand slope, b</label><output id="b-slope-val">0.080</output></div>
+            <input type="range" id="b-slope" min="0.02" max="0.25" step="0.005" value="0.08">
+          </div>
+          <div class="ctrl">
+            <div class="ctrl-head"><label for="b-mc">Marginal cost, c</label><output id="b-mc-val">12.0</output></div>
+            <input type="range" id="b-mc" min="0" max="40" step="0.5" value="12">
+          </div>
+          <div class="ctrl">
+            <label class="toggle-row">
+              <span>Asymmetric initial q₀</span>
+              <input type="checkbox" id="b-asym" checked>
+            </label>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-title micro"><span>Demand</span><span id="b-seed-hint">NumPy</span></div>
+          <div class="ctrl">
+            <div class="ctrl-head"><label for="b-base">Base intercept, A₀</label><output id="b-base-val">85.0</output></div>
+            <input type="range" id="b-base" min="50" max="140" step="1" value="85">
+          </div>
+          <div id="b-moving-controls">
+            <div class="ctrl">
+              <div class="ctrl-head"><label for="b-seed">Seed</label></div>
+              <div class="ctrl-row">
+                <input type="number" class="num-input" id="b-seed" value="7" step="1">
+                <button class="btn sm" id="b-rand-seed" type="button" title="Random seed">↻</button>
+              </div>
+              <p class="ctrl-hint">Seeds 7, 11, 23, 37 match Python NumPy.</p>
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-head"><label for="b-trend">Monthly trend</label><output id="b-trend-val">0.18</output></div>
+              <input type="range" id="b-trend" min="-0.20" max="0.60" step="0.01" value="0.18">
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-head"><label for="b-season">Seasonality</label><output id="b-season-val">8.0</output></div>
+              <input type="range" id="b-season" min="0" max="25" step="0.5" value="8">
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-head"><label for="b-vol">Volatility, σ</label><output id="b-vol-val">3.0</output></div>
+              <input type="range" id="b-vol" min="0.2" max="12" step="0.2" value="3.0">
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-head"><label for="b-rho">AR(1) persistence, ρ</label><output id="b-rho-val">0.35</output></div>
+              <input type="range" id="b-rho" min="-0.60" max="0.90" step="0.05" value="0.35">
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-head"><label for="b-policy">Forecast input</label></div>
+              <select class="select-input" id="b-policy">
+                <option value="sarimax">SARIMAX(1,0,0) + Calendar</option>
+                <option value="seasonal_naive">Seasonal Naive (t − 12)</option>
+                <option value="oracle">Perfect Foresight (Known Aₜ)</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <label class="toggle-row">
+                <span>Overlay comparison paths</span>
+                <input type="checkbox" id="b-overlay-all" checked>
+              </label>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Stage: KPI Strip + Compact Transport + Clean Charts -->
+      <div class="stage-col">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="k-label">Forecast MAE</span>
+            <span class="k-value accent" id="kpi-b-mae">—</span>
+            <span class="k-sub" id="kpi-b-mae-sub">vs Naive —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Tracking Distance</span>
+            <span class="k-value" id="kpi-b-dist">—</span>
+            <span class="k-sub" id="kpi-b-dist-sub">At cursor: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Market Price Pₜ</span>
+            <span class="k-value" id="kpi-b-price">—</span>
+            <span class="k-sub" id="kpi-b-price-sub">MC 12.0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Total Profit</span>
+            <span class="k-value" id="kpi-b-profit">—</span>
+            <span class="k-sub" id="kpi-b-profit-sub">Mean/mo —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Eigenvalues λc / λd</span>
+            <span class="k-value" id="kpi-b-eig">—</span>
+            <span class="k-sub" id="kpi-b-eig-sub">α_crit 1.00</span>
+          </div>
+        </div>
+
+        <div class="toolbar-card">
+          <div class="transport-group">
+            <button class="btn primary sm" id="b-play" type="button">▶ Play</button>
+            <button class="btn sm" id="b-step-back" type="button" title="Step back (←)">◀</button>
+            <button class="btn sm" id="b-step-fwd" type="button" title="Step forward (→)">▶</button>
+            <button class="btn sm" id="b-reset-end" type="button" title="Jump to end">⏭</button>
+            <select class="select-input" id="b-speed" style="width:auto;padding:4px 7px">
+              <option value="700">0.5×</option>
+              <option value="350" selected>1×</option>
+              <option value="160">2×</option>
+              <option value="70">5×</option>
+            </select>
+          </div>
+          <div class="scrubber-wrap">
+            <span class="micro" id="b-cursor-label" style="color:var(--accent);min-width:86px">MONTH 95 / 95</span>
+            <input type="range" id="b-scrubber" min="0" max="23" value="23">
+          </div>
+          <div class="transport-group" id="b-shock-controls">
+            <span class="divider-v" aria-hidden="true"></span>
+            <button class="btn sm" type="button" data-shock="boom">+15 Boom</button>
+            <button class="btn sm" type="button" data-shock="crash">−15 Crash</button>
+            <button class="btn sm" type="button" data-shock="step">+20 Shift</button>
+            <button class="btn sm ghost" id="b-clear-shocks" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="shock-chips" id="b-shock-chips" style="display:none"></div>
+
+        <div class="charts-grid">
+          <div class="chart-card span-2">
+            <div class="chart-head">
+              <div>
+                <h2 id="b-chart1-title">Demand &amp; One-Step Forecasts</h2>
+                <p id="b-chart1-sub">Months 0–95 · dashed train/test split at Month 72 · click test window to scrub</p>
+              </div>
+              <div class="chart-legend" id="b-chart1-legend"></div>
+            </div>
+            <div class="canvas-shell tall"><canvas id="b-canvas-demand"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <h3>Total Output vs. Moving Nash Equilibrium</h3>
+                <p>Adaptive Qₜ chasing N·q*(Aₜ)</p>
+              </div>
+            </div>
+            <div class="canvas-shell"><canvas id="b-canvas-tracking"></canvas></div>
+            <div class="chart-legend" id="b-chart2-legend"></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <h3>Inspection Panel</h3>
+                <p>Per-firm breakdown, residuals &amp; phase orbit</p>
+              </div>
+              <div class="seg-group" id="b-chart3-tabs">
+                <button class="seg-btn active" type="button" data-b3="quantities">Quantities</button>
+                <button class="seg-btn" type="button" data-b3="price">Price</button>
+                <button class="seg-btn" type="button" data-b3="profits">Profits</button>
+                <button class="seg-btn" type="button" data-b3="distance">Gap</button>
+                <button class="seg-btn" type="button" data-b3="residuals">Residuals</button>
+                <button class="seg-btn" type="button" data-b3="phase">Phase</button>
+              </div>
+            </div>
+            <div class="canvas-shell"><canvas id="b-canvas-firms"></canvas></div>
+            <div class="chart-legend" id="b-chart3-legend"></div>
+          </div>
+        </div>
+
+        <details class="ledger-details" id="b-ledger-details">
+          <summary>
+            <span>SARIMAX Fit Diagnostics &amp; Monthly Ledger</span>
+            <span class="micro" style="color:var(--muted)">Expand ▾</span>
+          </summary>
+          <div class="diag-grid" id="b-diag-grid"></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead id="b-table-head"></thead>
+              <tbody id="b-table-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 02: PLAYABLE FIRM ARENA                                           -->
+  <!-- ====================================================================== -->
+  <section class="view-pane" id="view-arena">
+    <div class="view-head">
+      <div>
+        <h1>Play Firm 1 — 24-Month Cournot Decision Challenge</h1>
+        <p>Choose monthly output before demand clears while a Shadow AI Firm 1 runs on the exact same shocks.</p>
+      </div>
+      <div class="transport-group">
+        <select class="select-input" id="ar-preset" style="width:auto">
+          <option value="baseline">Baseline Market</option>
+          <option value="high_trend">High Trend (0.36)</option>
+          <option value="high_seasonality">High Seasonality (14.0)</option>
+          <option value="high_volatility">High Volatility (7.0)</option>
+          <option value="crisis">Demand Crisis</option>
+          <option value="fixed">Fixed Demand (A = 85)</option>
+        </select>
+        <select class="select-input" id="ar-rival" style="width:auto">
+          <option value="0.55">Rivals: 55% Damped</option>
+          <option value="0.30">Rivals: 30% Damped</option>
+          <option value="0.85">Rivals: 85% Damped</option>
+          <option value="1.00">Rivals: 100% Best Resp.</option>
+        </select>
+        <label class="toggle-row" style="gap:6px;padding:0 4px">
+          <input type="checkbox" id="ar-coach" checked>
+          <span>Coach Hints</span>
+        </label>
+        <button class="btn primary sm" id="ar-new-game" type="button">↻ New Game</button>
+      </div>
+    </div>
+
+    <div class="arena-layout">
+      <div class="cockpit-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="micro" style="color:var(--accent)" id="ar-month-tag">MONTH 72 · TURN 1 / 24</span>
+          <span class="badge info" id="ar-status-badge">AWAITING ORDER</span>
+        </div>
+        <h2>Choose Firm 1 Output (q₁)</h2>
+
+        <div class="briefing-grid" id="ar-briefing"></div>
+
+        <div class="ctrl" style="margin-top:10px">
+          <div class="ctrl-head">
+            <label for="ar-q-slider">Production Quantity q₁</label>
+            <output id="ar-q-val">260.0</output>
+          </div>
+          <input type="range" id="ar-q-slider" min="0" max="600" step="1" value="260">
+          <div class="ctrl-row" style="margin-top:5px">
+            <input type="number" class="num-input" id="ar-q-input" min="0" max="600" step="0.5" value="260">
+            <span class="micro" id="ar-exp-price" style="white-space:nowrap;color:var(--accent)">E[P] ≈ 32.0</span>
+          </div>
+        </div>
+
+        <div class="quick-picks">
+          <button class="btn sm" type="button" data-ar-pick="hold">Hold Previous</button>
+          <button class="btn sm" type="button" id="ar-btn-damped" data-ar-pick="damped">Damped 55%</button>
+          <button class="btn sm" type="button" data-ar-pick="br">Full Best Resp.</button>
+          <button class="btn sm" type="button" data-ar-pick="aggressive">Aggressive +15%</button>
+        </div>
+
+        <div style="display:flex;gap:8px">
+          <button class="btn primary" id="ar-commit" type="button" style="flex:1;justify-content:center">Commit Production →</button>
+          <button class="btn" id="ar-autoplay" type="button" title="Let Damped AI finish remaining months">Auto-Finish</button>
+        </div>
+
+        <div class="feedback-banner" id="ar-feedback">
+          Set your Month 72 production and click <strong>Commit Production</strong>.
+        </div>
+      </div>
+
+      <div class="stage-col">
+        <div class="kpi-grid cols-4">
+          <div class="kpi-card">
+            <span class="k-label">Your Cumulative Profit</span>
+            <span class="k-value accent" id="ar-kpi-you">0</span>
+            <span class="k-sub" id="ar-kpi-delta">vs Shadow AI: 0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Shadow AI Profit</span>
+            <span class="k-value" id="ar-kpi-ai">0</span>
+            <span class="k-sub">SARIMAX + Damped Rule</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Profit Efficiency</span>
+            <span class="k-value" id="ar-kpi-eff">—</span>
+            <span class="k-sub">vs Ex-post hindsight</span>
+          </div>
+          <div class="kpi-card">
+            <span class="k-label">Mean Dist. to Nash q*</span>
+            <span class="k-value" id="ar-kpi-dist">—</span>
+            <span class="k-sub" id="ar-kpi-aidist">Shadow AI: —</span>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card span-2">
+            <div class="chart-head">
+              <div>
+                <h3>Live Market Demand (Months 48–95, No Spoilers)</h3>
+                <p>Past realized demand + current SARIMAX one-step forecast with 95% band</p>
+              </div>
+            </div>
+            <div class="canvas-shell short"><canvas id="ar-canvas-demand"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><h3>Output: You vs. Shadow AI vs. Nash q*</h3></div>
+            </div>
+            <div class="canvas-shell short"><canvas id="ar-canvas-q"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div><h3>Cumulative Profit: You vs. Shadow AI</h3></div>
+            </div>
+            <div class="canvas-shell short"><canvas id="ar-canvas-profit"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 03: SCENARIOS & SENSITIVITY SWEEPER (market_project/run.py)       -->
+  <!-- ====================================================================== -->
+  <section class="view-pane" id="view-sweeper">
+    <div class="view-head">
+      <div>
+        <h1>4-Scenario Experiment Suite &amp; Parameter Sweeper</h1>
+        <p>Reproduces <code>market_project/run.py</code> across seeds <code>11, 23, 37</code> and sweeps α, σ, or N.</p>
+      </div>
+      <button class="btn primary sm" id="sw-run-exact" type="button">Run Exact Project Suite (11, 23, 37)</button>
+    </div>
+
+    <div class="sweeper-section">
+      <div class="sweeper-controls" style="margin-top:0">
+        <div class="inline-field">
+          <label for="sw-seeds">Seeds (max 20)</label>
+          <input type="text" class="num-input" id="sw-seeds" value="11, 23, 37">
+        </div>
+        <div class="inline-field">
+          <label for="sw-alpha">Learning rate α</label>
+          <input type="number" class="num-input" id="sw-alpha" value="0.55" min="0.05" max="1.0" step="0.05">
+        </div>
+        <div class="inline-field">
+          <label for="sw-nfirms">Firms N</label>
+          <input type="number" class="num-input" id="sw-nfirms" value="3" min="3" max="8" step="1">
+        </div>
+        <button class="btn sm" id="sw-run-custom" type="button">Run Suite</button>
+        <span class="micro" id="sw-timing" style="color:var(--accent);margin-left:auto">Ready</span>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <h3>Moving-Equilibrium Tracking Distance (±SD)</h3>
+              <p>Live replica of <code>results/experiment_tracking.png</code></p>
+            </div>
+          </div>
+          <div class="canvas-shell"><canvas id="sw-canvas-bars"></canvas></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-head">
+            <div><h3>Scenario Summary &amp; Paired Changes</h3></div>
+            <div class="seg-group" id="sw-table-tabs">
+              <button class="seg-btn active" type="button" data-swtab="summary">Summary</button>
+              <button class="seg-btn" type="button" data-swtab="paired">Paired Changes</button>
+              <button class="seg-btn" type="button" id="sw-tab-byseed" data-swtab="byseed">All 12 Runs</button>
+            </div>
+          </div>
+          <div class="table-scroll" style="max-height:250px;margin-top:0">
+            <table class="data-table">
+              <thead id="sw-summary-head"></thead>
+              <tbody id="sw-summary-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sweeper-section">
+      <div class="chart-head">
+        <div>
+          <h3>Parameter Sensitivity Sweep (SARIMAX vs. Seasonal Naive vs. Foresight)</h3>
+          <p>Averaged across the active seeds above</p>
+        </div>
+        <div class="seg-group" id="sw-axis-tabs">
+          <button class="seg-btn active" type="button" data-axis="learningRate">Sweep α</button>
+          <button class="seg-btn" type="button" data-axis="volatility">Sweep σ</button>
+          <button class="seg-btn" type="button" data-axis="nFirms">Sweep N</button>
+        </div>
+      </div>
+      <div class="canvas-shell" style="margin-top:10px"><canvas id="sw-canvas-sensitivity"></canvas></div>
+      <div class="chart-legend" id="sw-sens-legend" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 04: EQUATIONS & SELF-VERIFICATION                                 -->
+  <!-- ====================================================================== -->
+  <section class="view-pane" id="view-equations">
+    <div class="view-head">
+      <div>
+        <h1>Model Equations &amp; Python Parity Verification</h1>
+        <p>Live substituted formulas from <code>market_project/</code> and automated checks matching <code>checks.py</code>.</p>
+      </div>
+      <button class="btn primary sm" id="btn-run-verify" type="button">✓ Re-run Verification Suite</button>
+    </div>
+
+    <div class="eq-grid" id="eq-cards"></div>
+
+    <div class="sweeper-section">
+      <div class="chart-head">
+        <div>
+          <h3>Automated Economic &amp; Python Parity Checks</h3>
+          <p>Verifies <code>checks.py</code> assertions and exact parity against <code>results/summary.json</code> and <code>results/experiment_summary.csv</code></p>
+        </div>
+        <span class="badge good" id="verify-summary-badge">7 / 7 PASSED</span>
+      </div>
+      <div class="verify-list" id="verify-list"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script defer src="sim/presets.js"></script>
+<script defer src="sim/math.js"></script>
+<script defer src="sim/engine.js"></script>
+<script defer src="sim/charts.js"></script>
+<script defer src="sim/app.js"></script>
+</body>
+</html>

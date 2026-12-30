@@ -27,20 +27,17 @@ def evaluate_forecast(intercept, train_size=72):
 
     # Initial states can distort early residuals, so exclude the first season.
     residuals = np.asarray(fitted.resid)[12:]
-    lb = acorr_ljungbox(residuals, lags=[12], return_df=True)
+    lb_pvalue = (float(acorr_ljungbox(residuals, lags=[12], return_df=True)["lb_pvalue"].iloc[0])
+                 if len(residuals) > 12 else float("nan"))
     normality = jarque_bera(residuals)
-    predictions, lower, upper = [], [], []
-    current = fitted
-    for t in range(train_size, len(y)):
-        forecast = current.get_forecast(steps=1, exog=x[t:t + 1])
-        predictions.append(float(forecast.predicted_mean[0]))
-        interval = np.asarray(forecast.conf_int(alpha=0.05))[0]
-        lower.append(float(interval[0]))
-        upper.append(float(interval[1]))
-        current = current.append(y[t:t + 1], exog=x[t:t + 1], refit=False)
+    applied = fitted.apply(y, exog=x)
+    pred_obj = applied.get_prediction(start=train_size, end=len(y) - 1, dynamic=False)
+    pred = np.asarray(pred_obj.predicted_mean, dtype=float)
+    intervals = np.asarray(pred_obj.conf_int(alpha=0.05), dtype=float)
+    lower = intervals[:, 0]
+    upper = intervals[:, 1]
 
     actual = y[train_size:]
-    pred = np.asarray(predictions)
     baseline = y[train_size - 12:len(y) - 12]
     diagnostics = {
         "train_size": train_size, "test_size": len(actual),
@@ -48,12 +45,12 @@ def evaluate_forecast(intercept, train_size=72):
         "exog": ["time_in_years", "annual_sine", "annual_cosine"],
         "converged": bool(fitted.mle_retvals.get("converged", False)),
         "aic": float(fitted.aic),
-        "ljung_box_lag12_pvalue": float(lb["lb_pvalue"].iloc[0]),
+        "ljung_box_lag12_pvalue": lb_pvalue,
         "jarque_bera_pvalue": float(normality.pvalue),
         "test_95pct_interval_coverage": float(np.mean((actual >= lower) & (actual <= upper))),
         "sarimax": error_metrics(actual, pred),
         "seasonal_naive": error_metrics(actual, baseline),
     }
     return {"actual": actual, "predicted": pred, "baseline": baseline,
-            "lower": np.asarray(lower), "upper": np.asarray(upper),
+            "lower": lower, "upper": upper,
             "train_residuals": residuals, "diagnostics": diagnostics}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A simple explanation of a demand forecasting and three-firm competition simulation.">
-  <title>Forecasting demand & firm competition</title>
+  <title>Forecasting demand &amp; firm competition</title>
   <style>
     :root { color-scheme: light; --ink:#17262c; --muted:#53666c; --line:#d5e1de; --accent:#176e68; --paper:#f7faf8; --white:#fff; }
     * { box-sizing:border-box; }
@@ -15,9 +15,11 @@
     header { background:var(--white); border-bottom:1px solid var(--line); }
     .top { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px 0; }
     .brand { font-weight:750; color:var(--ink); text-decoration:none; letter-spacing:-.02em; }
-    nav { display:flex; gap:18px; flex-wrap:wrap; font-size:.9rem; }
+    nav { display:flex; align-items:center; gap:18px; flex-wrap:wrap; font-size:.9rem; }
     nav a { color:var(--muted); text-decoration:none; }
     nav a:hover,nav a:focus-visible { color:var(--accent); text-decoration:underline; }
+    nav a.sim-link { background:var(--accent); color:var(--white); padding:7px 14px; border-radius:999px; font-weight:650; text-decoration:none; }
+    nav a.sim-link:hover { background:#125853; color:var(--white); text-decoration:none; }
     .hero { padding:76px 0 62px; background:linear-gradient(135deg,#e3f4eb,#f7faf8 70%); }
     .eyebrow { color:var(--accent); font-size:.79rem; font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
     h1,h2,h3,p { margin-top:0; }
@@ -25,6 +27,9 @@
     h2 { font-size:clamp(1.8rem,3vw,2.4rem); line-height:1.2; letter-spacing:-.035em; margin-bottom:12px; }
     h3 { font-size:1.08rem; line-height:1.3; margin-bottom:8px; }
     .lead { max-width:710px; color:#385159; font-size:1.2rem; line-height:1.55; }
+    .hero-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:22px; }
+    .cta-btn { display:inline-block; padding:10px 18px; border-radius:999px; background:var(--accent); color:var(--white); font-weight:650; font-size:.92rem; text-decoration:none; }
+    .cta-btn:hover { background:#125853; }
     .note { display:inline-block; padding:7px 12px; border:1px solid #b8d8cd; border-radius:999px; color:#315d54; background:#f5fcf8; font-size:.83rem; font-weight:650; }
     section { padding:68px 0; }
     .section-intro { max-width:700px; color:var(--muted); }
@@ -50,11 +55,12 @@
 <body>
   <header>
     <div class="wrap top">
-      <a class="brand" href="#top">Demand & competition</a>
+      <a class="brand" href="#top">Demand &amp; competition</a>
       <nav aria-label="Page sections">
         <a href="#how-it-works">How it works</a>
         <a href="#findings">Findings</a>
         <a href="#charts">Charts</a>
+        <a class="sim-link" href="simulator.html">Launch Simulator →</a>
       </nav>
     </div>
   </header>
@@ -64,7 +70,10 @@
         <p class="eyebrow">Project overview · Current stage: 17 October 2026</p>
         <h1>What happens when three firms forecast demand and compete?</h1>
         <p class="lead">They each choose how much of the same product to make. More combined production lowers the market price. This simulation follows their decisions as demand changes month by month.</p>
-        <span class="note">Simulation using synthetic demand, not real sales</span>
+        <div class="hero-actions">
+          <a class="cta-btn" href="simulator.html">Open Interactive Simulator →</a>
+          <span class="note">Simulation using synthetic demand, not real sales</span>
+        </div>
       </div>
     </div>
 
@@ -84,9 +93,9 @@
         <h2>What this stage shows</h2>
         <p class="section-intro">These numbers come from the saved simulation results. Forecast errors use the main 24-month test; tracking distances compare three generated runs per scenario.</p>
         <div class="metrics">
-          <div class="metric"><strong>1.65</strong><span>Forecast's average absolute error in the main test</span></div>
+          <div class="metric"><strong>1.66</strong><span>Forecast's average absolute error in the main test</span></div>
           <div class="metric"><strong>3.72</strong><span>Error from using demand from the same month last year</span></div>
-          <div class="metric"><strong>15.66 → 32.94</strong><span>Average distance from equilibrium: baseline → more volatile demand</span></div>
+          <div class="metric"><strong>15.64 → 32.95</strong><span>Average distance from equilibrium: baseline → more volatile demand</span></div>
         </div>
         <p class="footnote">When demand is held constant, the firms' quantities move toward the theoretical equilibrium. When demand changes, the equilibrium moves too, so the firms can lag behind it. These are outcomes of this model, not estimates from a real market.</p>
       </div>
@@ -94,7 +103,7 @@
 
     <section id="charts" class="wrap">
       <h2>See the simulation</h2>
-      <p class="section-intro">The plots are generated by the Python project. Re-running it updates the images linked here.</p>
+      <p class="section-intro">The plots are generated by the Python project. Re-running it updates the images linked here, or you can explore live parameters in the <a href="simulator.html">interactive simulator</a>.</p>
       <div class="charts">
         <figure><img src="../results/demand_forecast.png" alt="Actual synthetic demand and two one-month-ahead forecasts across the 96-month simulation" loading="lazy"><figcaption>The forecast follows changing synthetic demand and is compared with a same-month-last-year prediction.</figcaption></figure>
         <figure><img src="../results/fixed_convergence.png" alt="Three firms' quantities approaching the same theoretical equilibrium under fixed demand" loading="lazy"><figcaption>With fixed demand, all three firms move toward the equilibrium quantity.</figcaption></figure>
@@ -104,6 +113,6 @@
       <p class="footnote">As the project grows, this page can be updated with new model assumptions, experiments, and findings. The <a href="../README.md">README</a> is the short written overview of this stage.</p>
     </section>
   </main>
-  <footer><div class="wrap">Demand forecasting & three-firm competition · Synthetic simulation · Stage saved 17 October 2026</div></footer>
+  <footer><div class="wrap">Demand forecasting &amp; three-firm competition · Synthetic simulation · Stage saved 17 October 2026</div></footer>
 </body>
 </html>

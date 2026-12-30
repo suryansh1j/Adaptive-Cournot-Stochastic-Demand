@@ -1,30 +1,354 @@
 # Forecasting Demand and Firm Competition
 
-**Current stage (17 October 2026):** a reproducible simulation using synthetic demand. The [project page](site/index.html) presents this stage on a simple website.
+A reproducible synthetic-demand forecasting and adaptive Cournot competition simulation in Python, paired with a zero-dependency interactive browser simulator ([`site/simulator.html`](site/simulator.html)) and project overview page ([`site/index.html`](site/index.html)).
 
-This project simulates **three firms selling the same product**. They compete by choosing **how much to produce** each month. When they produce more in total, the market price falls.
+This project simulates **three (or more) symmetric firms selling the same product**. Each month, firms forecast the market's inverse-demand intercept and choose **how much to produce** using damped best responses to rivals' previous quantities. Combined production and actual demand determine the clearing price, firm profits, and distance to the theoretical Nash equilibrium.
 
-## How it works
+> **Synthetic data notice:** Demand is generated artificially from a trend, annual sine wave, and AR(1) shock process. All numbers and charts describe this model's assumptions and simulated paths; they are **not** real sales data or empirical market estimates.
 
-1. The project creates 96 months of artificial demand. Demand generally rises, follows a yearly pattern, and has random shocks. It is **not real sales data**.
-2. A forecasting model learns from the first 72 months and predicts demand one month at a time for the next 24.
-3. Each firm uses that forecast and the **other firms' previous production** to choose its own quantity. It moves 55% of the way toward its preferred quantity each month.
-4. Actual demand and the firms' combined production set the price. The project calculates each firm's profit and compares its production with the theoretical equilibrium, where no firm would benefit from changing its quantity alone.
+## Table of Contents
 
-The project also checks whether the forecast beats a simple “same month last year” prediction, whether production settles down when demand is fixed, and what happens with faster growth, stronger seasons, or more random demand. Charts and tables are saved in [`results/`](results/).
+- [Key Features](#key-features)
+- [What This Stage Shows](#what-this-stage-shows)
+- [Tech Stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Getting Started](#getting-started)
+- [Architecture](#architecture)
+- [Configuration and Environment Variables](#configuration-and-environment-variables)
+- [Available Commands](#available-commands)
+- [Testing and Verification](#testing-and-verification)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
 
-## What this stage shows
+## Key Features
 
-In the main 24-month test, the forecast's average absolute error was **1.65**, versus **3.72** for the same-month-last-year prediction. With demand held constant, the firms' quantities converge toward the theoretical equilibrium. Across three simulated runs per scenario, more volatile demand increased the average distance from the changing equilibrium from **15.66** to **32.94**.
+- **Synthetic demand generator** ([`market_project/demand.py`](market_project/demand.py)): Deterministic NumPy generator (`np.random.default_rng`) producing 96 months of inverse-demand intercepts with linear trend, annual seasonality, and persistent AR(1) shocks.
+- **Leak-free one-step forecasting** ([`market_project/forecast.py`](market_project/forecast.py)): Fits a `SARIMAX(1, 0, 0)` model with calendar exogenous features on the first 72 months, produces strict one-step-ahead forecasts over the final 24 months without future data leakage, and benchmarks against a seasonal naive (`t - 12`) baseline.
+- **Adaptive Cournot engine** ([`market_project/cournot.py`](market_project/cournot.py)): Simulates `N >= 3` symmetric-cost firms adjusting output by a damping factor `learning_rate` toward best responses, computing clearing prices, profits, Nash benchmarks, and local interior stability eigenvalues.
+- **Multi-seed scenario suite & artifact export** ([`market_project/run.py`](market_project/run.py)): Runs baseline, high-trend, high-seasonality, and high-volatility scenarios across seeds `11, 23, 37` and saves CSV tables, PNG figures, and [`results/summary.json`](results/summary.json).
+- **Interactive web simulator** ([`site/simulator.html`](site/simulator.html)): Client-side JavaScript port of the demand, Prais-Winsten SARIMAX(1,0,0) MLE, and Cournot engines with four views: live **Simulation** (parameter sliders, playback scrubber, shock injection, CSV/JSON export, shareable URL hash, light/dark themes), **Play Firm 1** (24-month human vs. Shadow AI decision game), **Scenarios** (4-scenario suite and parameter sweeps over `α`, `σ`, and `N`), and **Verify** (live substituted equations and 7 automated parity checks).
 
-These findings describe the simulation's assumptions and generated data; they are not estimates from a real market.
+## What This Stage Shows
 
-## Run it
+The saved results in [`results/`](results/) (generated by [`market_project/run.py`](market_project/run.py)) illustrate three main behaviors under the baseline assumptions (`N = 3`, `b = 0.08`, `c = 12.0`, `learning_rate = 0.55`):
+
+1. **Forecast accuracy (main 24-month test, seed `7`):** SARIMAX achieves a mean absolute error (MAE) of **1.66** (RMSE **2.09**) versus **3.72** (RMSE **4.33**) for the same-month-last-year (`seasonal_naive`) prediction, with **100%** 95% interval coverage and non-significant residual diagnostics (Ljung-Box lag-12 `p = 0.330`, Jarque-Bera `p = 0.825`).
+2. **Fixed-demand convergence (`A = 85.0`, 80 steps from `[0, 80, 160]`):** All three firms converge toward the theoretical symmetric Nash quantity `q* = 228.125`, shrinking Euclidean distance from **85.94** to **7.60e-10**. Local interior update eigenvalues are `-0.10` (common mode) and `0.725` (difference mode), confirming local stability (`0 < 0.55 < 1.00`).
+3. **Moving-equilibrium tracking across scenarios (3 seeds: `11, 23, 37`):** Because demand shifts every month, firms chase a moving Nash target. Higher shock volatility roughly doubles tracking error:
+
+| Scenario | Changed Parameter | Mean Tracking Distance (±SD) | Mean SARIMAX MAE | Mean Total Profit |
+| --- | --- | --- | --- | --- |
+| `baseline` | `trend=0.18, seasonality=8.0, volatility=3.0` | **15.64** (±2.26) | 2.48 | 17,934 |
+| `high_trend` | `trend=0.36` | **16.08** (±2.20) | 2.48 | 24,603 |
+| `high_seasonality` | `seasonality=14.0` | **15.80** (±2.04) | 2.48 | 18,078 |
+| `high_volatility` | `volatility=7.0` | **32.95** (±5.55) | 5.79 | 17,540 |
+
+## Tech Stack
+
+- **Simulation & Statistics**: Python 3 (`numpy`, `pandas`, `scipy`, `statsmodels`, `matplotlib` — see [`requirements.txt`](requirements.txt))
+- **Frontend & Interactive Simulator**: Vanilla HTML5, CSS3, ES6+ JavaScript, HTML5 Canvas (zero external runtime dependencies, no bundler required)
+- **Deployment Target**: Cloudflare Workers static assets via [`cloudflare.config.ts`](cloudflare.config.ts) and the `cf` CLI, serving [`publish/`](publish/)
+
+## Prerequisites
+
+- **Python 3** with `pip` and `venv` (verified on Python 3.13)
+- **A modern web browser** to view [`site/index.html`](site/index.html) and [`site/simulator.html`](site/simulator.html)
+- **Node.js** *(optional)* — only needed to run the headless JavaScript parity check or to install the Cloudflare `cf` CLI (Node.js 22.18+ required for `cf`)
+
+## Getting Started
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/suryansh1j/Adaptive-Cournot-Stochastic-Demand.git
+cd Adaptive-Cournot-Stochastic-Demand
+```
+
+### 2. Create a Virtual Environment and Install Python Dependencies
+
+Using an isolated virtual environment avoids conflicts with system Python packages.
+
+**Windows (PowerShell):**
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+```
+
+**macOS / Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### 3. Run Economic and Reproducibility Checks
+
+Verify equilibrium fixed-point identities, seed determinism, fixed-demand convergence, stability eigenvalues, and decision-timing causality:
+
+```bash
 python -m market_project.checks
+```
+
+Expected output:
+
+```text
+All economic and reproducibility checks passed
+```
+
+### 4. Run the Full Simulation Pipeline
+
+Regenerate all CSV tables, PNG plots, and `summary.json` inside [`results/`](results/):
+
+```bash
 python -m market_project.run
 ```
 
-The last command regenerates `results/`. Open [`site/index.html`](site/index.html) to view the website page. The page contains a written snapshot of the current results, so update its findings when the model or generated results change.
+To test the pipeline without overwriting the tracked [`results/`](results/) directory, pass `--output`:
+
+```bash
+python -m market_project.run --output tmp_results
+```
+
+At completion, the script prints the JSON summary and the resolved output path:
+
+```text
+Saved results to <repo-path>/results
+```
+
+### 5. View the Project Page and Interactive Simulator Locally
+
+Both [`site/index.html`](site/index.html) and [`site/simulator.html`](site/simulator.html) run without a build step or backend API (no `fetch()` calls), so you can open them directly in a browser or serve them over HTTP.
+
+To serve the working `site/` directory over HTTP so that relative links to `../results/*.png` and `../README.md` resolve properly, start the server from the **repository root**:
+
+```bash
+python -m http.server 8000
+```
+
+Then open:
+
+- Overview page: `http://localhost:8000/site/`
+- Interactive simulator: `http://localhost:8000/site/simulator.html`
+
+To preview the self-contained deployment bundle in [`publish/`](publish/) instead:
+
+```bash
+python -m http.server 8000 --directory publish
+```
+
+Then open `http://localhost:8000/` (overview) or `http://localhost:8000/simulator.html` (simulator).
+
+## Architecture
+
+### Directory Structure
+
+```text
+.
+├── market_project/          # Core Python simulation & forecasting package
+│   ├── __init__.py          # Package docstring
+│   ├── demand.py            # Synthetic inverse-demand intercept & calendar features
+│   ├── forecast.py          # Time-ordered SARIMAX(1,0,0) fit, 1-step forecasts & diagnostics
+│   ├── cournot.py           # N-firm damped Cournot dynamics, Nash equilibrium & eigenvalues
+│   ├── checks.py            # Economic & reproducibility assertions
+│   └── run.py               # CLI entry point generating all CSVs, PNGs, and summary.json
+├── results/                 # Generated simulation outputs (7 CSVs, 5 PNGs, summary.json)
+├── site/                    # Source static website and interactive browser simulator
+│   ├── index.html           # Written project overview linking ../results/*.png
+│   ├── simulator.html       # 4-view interactive simulator workspace
+│   └── sim/
+│       ├── presets.js       # Canonical NumPy draws (seeds 7, 11, 23, 37) & Python reference values
+│       ├── math.js          # Prais-Winsten profile MLE SARIMAX(1,0,0), diagnostics & PRNG
+│       ├── engine.js        # Cournot simulator, scenario suite, sweeper, arena & parity checks
+│       ├── charts.js        # Zero-dependency High-DPI Canvas charting engine (line, bar, phase)
+│       ├── app.js           # UI controller, playback, URL hash state & CSV/JSON export
+│       └── styles.css       # Light and dark theme styles
+├── publish/                 # Self-contained static bundle for Cloudflare Workers deployment
+│   ├── index.html           # Overview page using ./results/*.png and ./README.md
+│   ├── simulator.html       # Copy of site/simulator.html
+│   ├── sim/                 # Copy of site/sim/
+│   ├── results/             # Copy of the 4 PNG charts displayed on index.html
+│   ├── README.md            # Copy of README.md linked by publish/index.html
+│   └── _headers             # Cloudflare static asset security and caching headers
+├── cloudflare.config.ts     # Cloudflare `cf` CLI assets-only Worker configuration
+├── requirements.txt         # Python dependency constraints
+├── .gitignore               # Ignores .venv/, __pycache__/, *.pyc, .mplconfig/
+└── README.md                # This file
+```
+
+### Simulation Pipeline & Mathematical Model
+
+```text
+demand.py (Synthetic A_t, 96 months)
+    │
+    ▼
+forecast.py (Train months 0..71 → 1-step SARIMAX & seasonal naive forecasts for months 72..95)
+    │
+    ▼
+cournot.py (Firms set q_{i,t} from forecast Â_t and rivals' q_{-i,t-1}; actual A_t clears price P_t)
+    │
+    ▼
+run.py (Main test + fixed-demand check + 4 scenarios × 3 seeds → results/*.csv, *.png, summary.json)
+```
+
+1. **Synthetic demand (`market_project/demand.py`)**:
+   ```text
+   A_t = base + trend * t + seasonality * sin(2 * pi * t / 12) + u_t
+   u_t = shock_persistence * u_{t-1} + innovation_t,   innovation_t ~ N(0, volatility^2)
+   ```
+   Defaults: `n = 96`, `seed = 7`, `base = 85.0`, `trend = 0.18`, `seasonality = 8.0`, `volatility = 3.0`, `shock_persistence = 0.35`. Exogenous calendar features are `[t/12, sin(2*pi*t/12), cos(2*pi*t/12)]`, so no future realized demand enters the regressors.
+
+2. **Time-ordered forecasting (`market_project/forecast.py`)**:
+   - Fits `SARIMAX(order=(1, 0, 0), seasonal_order=(0, 0, 0, 12), trend="c")` on months `0..71` (`train_size = 72`, validated to require at least 24 training and 12 test periods).
+   - Evaluates one-step-ahead predictions over months `72..95` via `fitted.apply(y, exog=x).get_prediction(start=train_size, end=len(y) - 1, dynamic=False)` — holding parameters fixed at their training estimates while updating the state filter sequentially as each month passes.
+   - Computes residual diagnostics on training residuals excluding the first 12 observations (`acorr_ljungbox` at lag 12 and `jarque_bera`), 95% interval coverage, and MAE/RMSE against `seasonal_naive` (`y_{t-12}`).
+
+3. **Adaptive Cournot competition (`market_project/cournot.py`)**:
+   ```text
+   BR_i(Â_t, q_{-i,t-1}) = max(0, (Â_t - c - b * sum_{j != i} q_{j,t-1}) / (2 * b))
+   q_{i,t}               = (1 - alpha) * q_{i,t-1} + alpha * BR_i(Â_t, q_{-i,t-1})
+   P_t                   = A_t - b * sum_i q_{i,t}
+   pi_{i,t}              = q_{i,t} * (P_t - c)
+   q*(A_t)               = max(0, (A_t - c) / (b * (N + 1)))
+   ```
+   Defaults: `n_firms = 3` (enforces `>= 3`), `slope (b) = 0.08`, `marginal_cost (c) = 12.0`, `learning_rate (alpha) = 0.55`. For changing demand, firms initialize asymmetrically at `q*(A_{71}) * [0.9, 1.0, 1.1]`. Local interior stability under fixed demand requires `0 < alpha < 4 / (N + 1)`, with eigenvalues:
+   ```text
+   lambda_common     = 1 - alpha * (N + 1) / 2
+   lambda_difference = 1 - alpha / 2
+   ```
+
+4. **Browser simulator parity (`site/sim/`)**:
+   - [`site/sim/presets.js`](site/sim/presets.js) embeds the exact NumPy standard-normal draws for canonical seeds `7, 11, 23, 37` and reference outputs from [`results/summary.json`](results/summary.json) and [`results/experiment_summary.csv`](results/experiment_summary.csv); other seeds use a deterministic Mulberry32 + Box-Muller PRNG.
+   - [`site/sim/math.js`](site/sim/math.js) implements OLS pre-residualized Prais-Winsten profile MLE with Brent 1D optimization for `SARIMAX(1, 0, 0)`, matching Python's `statsmodels` estimates within tight tolerances verified by `runSelfVerification()`.
+   - [`site/sim/app.js`](site/sim/app.js) supports keyboard playback in the Simulation view (`Space` to play/pause, `ArrowLeft` / `ArrowRight` to step), URL hash serialization (`#cfg=...`), and local CSV/JSON downloads.
+
+### Generated Outputs (`results/`)
+
+Running `python -m market_project.run` produces 13 files in [`results/`](results/):
+
+| File | Description |
+| --- | --- |
+| [`synthetic_demand.csv`](results/synthetic_demand.csv) | 96-month baseline synthetic inverse-demand series (`seed=7`) |
+| [`forecasts.csv`](results/forecasts.csv) | 24-month test actuals, SARIMAX 1-step forecasts, seasonal naive baseline, and 95% bounds |
+| [`main_competition.csv`](results/main_competition.csv) | 24-month adaptive Cournot trajectory (per-firm quantities, profits, price, Nash target, distance) |
+| [`fixed_demand_convergence.csv`](results/fixed_demand_convergence.csv) | 80-step convergence trajectory under constant `A = 85.0` from `[0, 80, 160]` |
+| [`experiments_by_seed.csv`](results/experiments_by_seed.csv) | All 12 scenario runs (`4 scenarios × 3 seeds`) with forecast, tracking, profit, and stability metrics |
+| [`experiment_summary.csv`](results/experiment_summary.csv) | Scenario-level means and standard deviations across seeds `11, 23, 37` |
+| [`paired_changes_from_baseline.csv`](results/paired_changes_from_baseline.csv) | Seed-paired deltas versus `baseline` for tracking distance, MAE, and total profit |
+| [`summary.json`](results/summary.json) | Machine-readable run metadata, forecast diagnostics, eigenvalues, and scenario configuration |
+| [`demand_forecast.png`](results/demand_forecast.png) | 96-month demand path, train/test split, SARIMAX vs. seasonal naive forecasts, and 95% band |
+| [`training_residuals.png`](results/training_residuals.png) | SARIMAX training residuals (excluding the first 12 observations) |
+| [`fixed_convergence.png`](results/fixed_convergence.png) | Three-firm quantity convergence to Nash equilibrium under fixed demand |
+| [`moving_equilibrium.png`](results/moving_equilibrium.png) | Adaptive total quantity tracking the moving Nash total quantity over months 72–95 |
+| [`experiment_tracking.png`](results/experiment_tracking.png) | Bar chart of mean tracking distance (±SD) across the four scenarios |
+
+## Configuration and Environment Variables
+
+No `.env` file, database, or secret keys are required for local development or running the simulation.
+
+| Variable | Scope | Default | Description |
+| --- | --- | --- | --- |
+| `MPLCONFIGDIR` | Python (`market_project/run.py`) | `<repo>/.mplconfig` | Directory used by Matplotlib for its font cache; set automatically via `os.environ.setdefault` if unset. |
+| `CLOUDFLARE_API_TOKEN` | Deployment (`cf` CLI in CI only) | *(unset)* | API token for non-interactive Cloudflare deployments; local interactive users authenticate with `cf auth login` instead. |
+
+## Available Commands
+
+| Command | Description |
+| --- | --- |
+| `python -m pip install -r requirements.txt` | Install Python simulation and plotting dependencies into the active environment. |
+| `python -m market_project.checks` | Run fast in-memory economic, stability, causality, and reproducibility assertions. |
+| `python -m market_project.run` | Run the full simulation study and overwrite [`results/`](results/) with fresh CSVs, PNGs, and `summary.json`. |
+| `python -m market_project.run --output <dir>` | Run the full study and write outputs to `<dir>` instead of [`results/`](results/). |
+| `python -m http.server 8000` | Serve the repository root locally so [`site/index.html`](site/index.html) (`http://localhost:8000/site/`) resolves `../results/*.png`. |
+| `python -m http.server 8000 --directory publish` | Serve the self-contained [`publish/`](publish/) static bundle at `http://localhost:8000/`. |
+| `node -e "const e = require('./site/sim/engine.js'); console.log(JSON.stringify(e.runSelfVerification(), null, 2))"` | Run the browser simulator's 7 economic and Python-parity checks from the terminal (requires Node.js). |
+
+## Testing and Verification
+
+### Python Verification
+
+[`market_project/checks.py`](market_project/checks.py) verifies five invariants:
+
+- Nash fixed point: `equilibrium(A)` equals `best_response(A, (N - 1) * q*)`.
+- Seed determinism: identical seeds produce identical demand paths; distinct seeds differ.
+- Fixed-demand convergence: 80 damped steps from `[0, 80, 160]` reduce Euclidean distance to `< 1e-6`.
+- Local interior stability: default parameters (`N = 3`, `learning_rate = 0.55`) satisfy `0 < alpha < 4 / (N + 1)`.
+- Decision-timing causality: realized `A_t` affects clearing price and profit at period `t`, not period-`t` quantities chosen from forecast `Â_t`.
+
+```bash
+python -m market_project.checks
+```
+
+### Browser / JavaScript Parity Verification
+
+[`site/sim/engine.js`](site/sim/engine.js) exposes `runSelfVerification()`, which runs all five checks from `checks.py` plus numerical parity checks comparing the JS engine against the Python reference outputs stored in [`site/sim/presets.js`](site/sim/presets.js) (seed `7` baseline and the 4×3 scenario suite):
+
+- **In the browser**: open [`site/simulator.html`](site/simulator.html) and select the **Verify** tab (`7 / 7 PASSED`).
+- **From the terminal (Node.js)**:
+
+```bash
+node -e "const e = require('./site/sim/engine.js'); console.log(JSON.stringify(e.runSelfVerification(), null, 2))"
+```
+
+## Deployment
+
+This repository includes a Cloudflare Workers assets-only configuration in [`cloudflare.config.ts`](cloudflare.config.ts) (`worker.name: "cournot-simulator"`, `compatibilityDate: "2026-12-30"`, `assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" }`) and a self-contained static bundle in [`publish/`](publish/) with security and cache headers in [`publish/_headers`](publish/_headers).
+
+> **Manual sync note:** There is currently no build script in the repository that copies changes from `site/`, `results/`, or `README.md` into `publish/`. Whenever you update the Python model, regenerate `results/`, or edit `site/` or `README.md`, update the static snapshot before deploying:
+> 1. Update the written headline numbers in [`site/index.html`](site/index.html) and [`publish/index.html`](publish/index.html) (keep `./results/*.png` and `./README.md` paths in `publish/index.html`).
+> 2. If Python reference outputs change, refresh `python_reference` in [`site/sim/presets.js`](site/sim/presets.js) and copy `site/simulator.html` and `site/sim/` into `publish/`.
+> 3. Copy the four rendered charts (`demand_forecast.png`, `fixed_convergence.png`, `moving_equilibrium.png`, `experiment_tracking.png`) from `results/` to `publish/results/` and sync `README.md` to `publish/README.md`.
+
+### Deploying with Cloudflare CLI (`cf`)
+
+*(Note: `cf` is not bundled in this repository and deployment commands should be run by an operator with Cloudflare account access.)*
+
+1. Install the `cf` CLI (requires Node.js 22.18+) and authenticate:
+
+```bash
+npm install --global cf
+cf auth login
+```
+
+2. Preview the deployment request without uploading changes:
+
+```bash
+cf deploy ./publish --dry-run
+```
+
+3. Deploy [`publish/`](publish/) as the `cournot-simulator` assets-only Worker:
+
+```bash
+cf deploy ./publish
+```
+
+To roll back a bad release, revert to a previous Worker version from the Cloudflare dashboard or `cf` CLI rather than deleting the Worker.
+
+## Troubleshooting
+
+### `ModuleNotFoundError` (e.g. `No module named 'pandas'`)
+
+The active `python` interpreter does not have [`requirements.txt`](requirements.txt) installed (for example, when running system Python instead of `.venv`). Activate the virtual environment and reinstall dependencies:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+### Charts Do Not Load on `site/index.html`
+
+[`site/index.html`](site/index.html) links to `../results/*.png`. If you start a local HTTP server with `--directory site`, the browser cannot traverse above the server root to reach `results/`. Start `python -m http.server 8000` from the repository root and visit `http://localhost:8000/site/`, or serve the self-contained bundle with `python -m http.server 8000 --directory publish`.
+
+### Matplotlib Cache / Permission Warnings
+
+[`market_project/run.py`](market_project/run.py) defaults `MPLCONFIGDIR` to `<repo>/.mplconfig` so Matplotlib writes its font cache inside the workspace. If you run the script in a read-only directory, override `MPLCONFIGDIR` to a writable temporary path before running `python -m market_project.run`.
+
+### Simulator Parity Checks Fail After Changing Model Parameters
+
+The **Verify** tab in [`site/simulator.html`](site/simulator.html) compares live JS outputs against the saved Python baseline embedded in [`site/sim/presets.js`](site/sim/presets.js). If you intentionally change default parameters or equations in `market_project/`, regenerate [`results/`](results/) and update the matching JS code and `python_reference` values in `site/sim/`.
+
+### `cf` Command Not Found or Conflicts with Another Tool
+
+The `cf` npm package requires Node.js 22.18+ and installs two equivalent binaries: `cf` and `cloudflare`. If another CLI named `cf` (such as Cloud Foundry) is earlier on your `PATH`, run `cloudflare deploy ./publish` instead.

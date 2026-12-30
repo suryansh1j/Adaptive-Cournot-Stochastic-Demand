@@ -27,7 +27,8 @@ def simulate(actual_intercepts, decision_intercepts, n_firms=3, slope=0.08,
         raise ValueError("Initial quantity must be nonnegative scalar or one value per firm")
     rows = []
     for t, (a, a_hat) in enumerate(zip(actual, decision)):
-        response = np.array([best_response(a_hat, old.sum() - old[i], slope, marginal_cost)
+        old_sum = old.sum()
+        response = np.array([best_response(a_hat, old_sum - old[i], slope, marginal_cost)
                              for i in range(n_firms)])
         q = (1 - learning_rate) * old + learning_rate * response
         total = q.sum()

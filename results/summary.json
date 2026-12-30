@@ -21,13 +21,13 @@
       "annual_cosine"
     ],
     "converged": true,
-    "aic": 354.6057763326975,
-    "ljung_box_lag12_pvalue": 0.32219270697770325,
-    "jarque_bera_pvalue": 0.8241886750831058,
+    "aic": 354.5993047064603,
+    "ljung_box_lag12_pvalue": 0.32969621514594505,
+    "jarque_bera_pvalue": 0.8251503441204221,
     "test_95pct_interval_coverage": 1.0,
     "sarimax": {
-      "mae": 1.6537498555664456,
-      "rmse": 2.0940863414348287
+      "mae": 1.6606547667745695,
+      "rmse": 2.087122966236227
     },
     "seasonal_naive": {
       "mae": 3.7154915172780263,
@@ -50,8 +50,8 @@
     }
   },
   "changing_demand": {
-    "mean_tracking_distance": 11.419780356043495,
-    "final_tracking_distance": 3.956232634516815
+    "mean_tracking_distance": 11.425758643171056,
+    "final_tracking_distance": 3.6695544997080063
   },
   "experiment_seeds": [
     11,
